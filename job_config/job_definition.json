@@ -1,0 +1,147 @@
+{
+  "name": "FactCheck_Pipeline_DAG",
+  "format": "MULTI_TASK",
+  "max_concurrent_runs": 10,
+  "queue": {
+    "enabled": true
+  },
+  "tasks": [
+    {
+      "task_key": "step0_check_status",
+      "notebook_task": {
+        "notebook_path": "notebooks/step0_check_status",
+        "base_parameters": {
+          "video_id": ""
+        },
+        "source": "WORKSPACE"
+      },
+      "max_retries": 0,
+      "timeout_seconds": 0
+    },
+    {
+      "task_key": "if_completed",
+      "condition_task": {
+        "left": "{{tasks.step0_check_status.values.is_completed}}",
+        "op": "EQUAL_TO",
+        "right": "true"
+      },
+      "depends_on": [
+        {"task_key": "step0_check_status"}
+      ]
+    },
+    {
+      "task_key": "return_cached",
+      "notebook_task": {
+        "notebook_path": "notebooks/return_cached",
+        "source": "WORKSPACE"
+      },
+      "depends_on": [
+        {"task_key": "if_completed", "outcome": "true"}
+      ],
+      "timeout_seconds": 0
+    },
+    {
+      "task_key": "step1_collect",
+      "notebook_task": {
+        "notebook_path": "notebooks/step1_collect",
+        "source": "WORKSPACE"
+      },
+      "depends_on": [
+        {"task_key": "if_completed", "outcome": "false"}
+      ],
+      "max_retries": 0,
+      "timeout_seconds": 0
+    },
+    {
+      "task_key": "step2a_save_metadata",
+      "notebook_task": {
+        "notebook_path": "notebooks/step2a_save_metadata",
+        "source": "WORKSPACE"
+      },
+      "depends_on": [
+        {"task_key": "step1_collect"}
+      ],
+      "max_retries": 0,
+      "timeout_seconds": 0
+    },
+    {
+      "task_key": "step2b_preprocess",
+      "notebook_task": {
+        "notebook_path": "notebooks/step2b_preprocess",
+        "source": "WORKSPACE"
+      },
+      "depends_on": [
+        {"task_key": "step1_collect"}
+      ],
+      "max_retries": 0,
+      "timeout_seconds": 0
+    },
+    {
+      "task_key": "step3a_save_preprocessed",
+      "notebook_task": {
+        "notebook_path": "notebooks/step3a_save_preprocessed",
+        "source": "WORKSPACE"
+      },
+      "depends_on": [
+        {"task_key": "step2b_preprocess"}
+      ],
+      "max_retries": 0,
+      "timeout_seconds": 0
+    },
+    {
+      "task_key": "step3b_factcheck",
+      "notebook_task": {
+        "notebook_path": "notebooks/step3b_factcheck",
+        "source": "WORKSPACE"
+      },
+      "depends_on": [
+        {"task_key": "step2b_preprocess"}
+      ],
+      "max_retries": 0,
+      "timeout_seconds": 0
+    },
+    {
+      "task_key": "step4_save_reports",
+      "notebook_task": {
+        "notebook_path": "notebooks/step4_save_reports",
+        "source": "WORKSPACE"
+      },
+      "depends_on": [
+        {"task_key": "step3b_factcheck"}
+      ],
+      "max_retries": 0,
+      "timeout_seconds": 0
+    },
+    {
+      "task_key": "step5_publish_gold",
+      "notebook_task": {
+        "notebook_path": "notebooks/step5_publish_gold",
+        "source": "WORKSPACE"
+      },
+      "depends_on": [
+        {"task_key": "step4_save_reports"}
+      ],
+      "timeout_seconds": 0
+    },
+    {
+      "task_key": "on_failure_webhook",
+      "notebook_task": {
+        "notebook_path": "notebooks/on_failure_webhook",
+        "source": "WORKSPACE"
+      },
+      "depends_on": [
+        {"task_key": "step3a_save_preprocessed"},
+        {"task_key": "step4_save_reports"},
+        {"task_key": "step0_check_status"},
+        {"task_key": "step2b_preprocess"},
+        {"task_key": "step3b_factcheck"},
+        {"task_key": "step2a_save_metadata"},
+        {"task_key": "step5_publish_gold"},
+        {"task_key": "step1_collect"},
+        {"task_key": "return_cached"}
+      ],
+      "run_if": "AT_LEAST_ONE_FAILED",
+      "timeout_seconds": 0
+    }
+  ]
+}
